@@ -101,7 +101,7 @@ export function TopBar({ title, emoji, instruction, right }: { title: string; em
 export function ViewControls({ compact }: { compact?: boolean }) {
   const rotate = useGame((s) => s.rotate);
   const toggleTop = useGame((s) => s.toggleTop);
-  const top = useGame((s) => s.view.top);
+  const top = useGame((s) => s.view.el >= 80);
   return (
     <div className="mc-panel flex items-center gap-2 p-2 shrink-0">
       <button className="mc-btn mc-blue h-[72px] px-3 flex-col gap-0" onClick={tap(() => rotate(-1))} aria-label="왼쪽으로 돌리기">

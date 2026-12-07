@@ -16,6 +16,9 @@ import type {
 } from './types';
 import {
   DEFAULT_VIEW,
+  ELEV_MIN,
+  ELEV_NORMAL,
+  ELEV_TOP,
   cellCenter,
   diffHeights,
   generateCountProblem,
@@ -25,6 +28,7 @@ import {
   uid,
 } from './lib/grid';
 import { BUILDINGS } from './lib/buildings';
+import { stageCount, stageParams, starsForAttempts } from './lib/stages';
 import { sfxBlocked, sfxFanfare, sfxGentle, sfxPlace, sfxRemove, sfxWhoosh, sfxMagic } from './lib/audio';
 import { speak } from './lib/tts';
 
@@ -42,7 +46,16 @@ export const DEFAULT_SETTINGS: Settings = {
   mode3InstantHint: true,
   rotateStep: 45,
   answerInput: 'pad',
+  dragRotate: true,
+  unlockAllStages: false,
 };
+
+export type StageProgress = Record<'1' | '2' | '3', number[]>;
+const emptyProgress = (): StageProgress => ({
+  '1': Array(stageCount(1)).fill(0),
+  '2': Array(stageCount(2)).fill(0),
+  '3': Array(stageCount(3)).fill(0),
+});
 
 export const MODE_INFO: Record<Mode, { title: string; short: string; instruction: string; emoji: string }> = {
   1: {
@@ -109,10 +122,13 @@ interface PersistedState {
   freeBoard: Board;
   townCreation: Board | null;
   solvedCount: number;
+  /** 모드별 스테이지 최고 별 (0 = 아직 못 깸) */
+  stageProgress: StageProgress;
 }
 
 interface SessionState {
   screen: Screen;
+  stageMode: LearningMode;
   mode: Mode;
   problem: Problem | null;
   board: Board;
@@ -138,6 +154,10 @@ interface SessionState {
 interface Actions {
   goLobby: () => void;
   goNotes: () => void;
+  goStages: (mode: LearningMode) => void;
+  startStage: (mode: LearningMode, stage: number) => void;
+  nextStage: () => void;
+  setView: (v: Partial<ViewState>) => void;
   startMode: (mode: Mode) => void;
   loadProblem: (p: Problem) => void;
   nextProblem: () => void;
@@ -181,6 +201,21 @@ function makeProblem(mode: LearningMode, s: Settings): Problem {
   return { id: uid(), mode, size: s.size, maxHeight: s.maxHeight, target };
 }
 
+function makeStageProblem(mode: LearningMode, stage: number): Problem {
+  const sp = stageParams(mode, stage);
+  const target =
+    mode === 2
+      ? generateCountProblem(sp.size, sp.maxH, sp.minBlocks, sp.maxBlocks, sp.minHidden)
+      : generateHeights(sp.size, sp.maxH, sp.minBlocks, sp.maxBlocks);
+  return { id: uid(), mode, size: sp.size, maxHeight: sp.maxH, target, stage };
+}
+
+/** 스테이지가 열려 있는지 (앞 스테이지를 깨면 열림) */
+export function isStageUnlocked(progress: StageProgress, mode: LearningMode, stage: number, unlockAll: boolean) {
+  if (unlockAll || stage === 0) return true;
+  return (progress[String(mode) as '1' | '2' | '3']?.[stage - 1] ?? 0) > 0;
+}
+
 export const useGame = create<GameState>()(
   persist(
     (set, get) => ({
@@ -193,9 +228,11 @@ export const useGame = create<GameState>()(
       freeBoard: emptyBoard(FREE_SIZE),
       townCreation: null,
       solvedCount: 0,
+      stageProgress: emptyProgress(),
 
       /* session */
       screen: 'lobby',
+      stageMode: 1,
       mode: 1,
       problem: null,
       board: emptyBoard(3),
@@ -219,6 +256,22 @@ export const useGame = create<GameState>()(
 
       goLobby: () => set({ screen: 'lobby', success: null, toast: null, teacherOpen: false }),
       goNotes: () => set({ screen: 'notes', success: null, toast: null, teacherOpen: false }),
+      goStages: (mode) => set({ screen: 'stages', stageMode: mode, success: null, toast: null, teacherOpen: false }),
+      startStage: (mode, stage) => get().loadProblem(makeStageProblem(mode, stage)),
+      nextStage: () => {
+        const p = get().problem;
+        if (!p || p.stage === undefined) return get().nextProblem();
+        const next = p.stage + 1;
+        if (next >= stageCount(p.mode)) return get().goStages(p.mode);
+        get().loadProblem(makeStageProblem(p.mode, next));
+      },
+      setView: (v) =>
+        set((s) => ({
+          view: {
+            az: v.az ?? s.view.az,
+            el: Math.max(ELEV_MIN, Math.min(ELEV_TOP, v.el ?? s.view.el)),
+          },
+        })),
 
       startMode: (mode) => {
         const s = get().settings;
@@ -268,9 +321,11 @@ export const useGame = create<GameState>()(
       },
 
       nextProblem: () => {
-        const { mode, settings } = get();
+        const { mode, settings, problem } = get();
         if (mode === 4) return;
-        get().loadProblem(makeProblem(mode as LearningMode, settings));
+        // 스테이지 문제면 같은 스테이지의 새 모양, 아니면 선생님 설정 연습 문제
+        if (problem?.stage !== undefined) get().loadProblem(makeStageProblem(problem.mode, problem.stage));
+        else get().loadProblem(makeProblem(mode as LearningMode, settings));
       },
 
       place: (cell, type) => {
@@ -350,7 +405,7 @@ export const useGame = create<GameState>()(
         sfxWhoosh();
       },
       toggleTop: () => {
-        set((s) => ({ view: { ...s.view, top: !s.view.top } }));
+        set((s) => ({ view: { ...s.view, el: s.view.el >= 80 ? ELEV_NORMAL : ELEV_TOP } }));
         sfxWhoosh();
       },
       toggleXray: () => {
@@ -523,6 +578,7 @@ export const useGame = create<GameState>()(
           solvedCount: 0,
           freeBoard: emptyBoard(FREE_SIZE),
           townCreation: null,
+          stageProgress: emptyProgress(),
         }),
     }),
     {
@@ -537,6 +593,7 @@ export const useGame = create<GameState>()(
         freeBoard: s.freeBoard,
         townCreation: s.townCreation,
         solvedCount: s.solvedCount,
+        stageProgress: s.stageProgress,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<PersistedState>;
@@ -544,6 +601,7 @@ export const useGame = create<GameState>()(
           ...current,
           ...p,
           settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
+          stageProgress: { ...emptyProgress(), ...(p.stageProgress ?? {}) },
           freeBoard: p.freeBoard && p.freeBoard.length === FREE_SIZE * FREE_SIZE ? p.freeBoard : current.freeBoard,
         };
       },
@@ -558,8 +616,19 @@ function solved() {
   const p = st.problem;
   if (!p) return;
   const firstTry = st.attempts === 0;
-  const earned = firstTry ? 2 : 1;
+  const earned = starsForAttempts(st.attempts);
   const stars = st.stars + earned;
+  let stageProgress = st.stageProgress;
+  let newBest = false;
+  if (p.stage !== undefined) {
+    const key = String(p.mode) as '1' | '2' | '3';
+    const list = [...(stageProgress[key] ?? [])];
+    if (earned > (list[p.stage] ?? 0)) {
+      list[p.stage] = earned;
+      newBest = true;
+    }
+    stageProgress = { ...stageProgress, [key]: list };
+  }
   const newly = BUILDINGS.filter((b) => b.stars <= stars && !st.built.includes(b.id)).map((b) => b.id);
   let notes = st.notes;
   let stamped = false;
@@ -572,9 +641,10 @@ function solved() {
     built: [...st.built, ...newly],
     notes,
     solvedCount: st.solvedCount + 1,
+    stageProgress,
     feedback: false,
     toast: null,
-    success: { stars: earned, firstTry, newBuildings: newly, stamped },
+    success: { stars: earned, firstTry, newBuildings: newly, stamped, stage: p.stage, newBest },
   });
   sfxFanfare();
   if (st.settings.autoRead) {

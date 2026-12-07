@@ -15,6 +15,7 @@ import {
 } from '../components/Controls';
 import { speak } from '../lib/tts';
 import { totalOf } from '../lib/grid';
+import { stageParams } from '../lib/stages';
 import { unlockAudio } from '../lib/audio';
 
 export function BoardFrame({ label, children, overlay, accent = '#1b1b1b' }: { label: string; children: ReactNode; overlay?: ReactNode; accent?: string }) {
@@ -93,7 +94,8 @@ export function PlayScreen() {
   } else if (mode === 2 && targetBoard && target) {
     const total = totalOf(target);
     // 정답이 숫자판의 마지막 숫자가 되지 않도록 넉넉하게 (5단위, 최대 25)
-    const padMax = Math.min(25, Math.max(10, Math.ceil((Math.max(settings.maxBlocks, total) + 2) / 5) * 5));
+    const rangeMax = problem?.stage !== undefined ? stageParams(2, problem.stage).maxBlocks : settings.maxBlocks;
+    const padMax = Math.min(25, Math.max(10, Math.ceil((Math.max(rangeMax, total) + 2) / 5) * 5));
     boards = (
       <BoardFrame label="🔍 블록은 모두 몇 개일까요?" accent="#d9a514">
         <VoxelBoard id="count" board={targetBoard} {...boardProps} />
@@ -170,7 +172,17 @@ export function PlayScreen() {
 
   return (
     <div className="h-full flex flex-col sky-bg" style={{ background: 'linear-gradient(180deg,#3d7f34 0%,#2e6328 100%)' }}>
-      <TopBar title={mode < 4 ? `모드 ${mode} · ${info.title}` : info.title} emoji={info.emoji} instruction={instruction} />
+      <TopBar
+        title={
+          mode === 4
+            ? info.title
+            : problem?.stage !== undefined
+              ? `모드 ${mode} · ${info.title} · 스테이지 ${problem.stage + 1} (${problem.size}×${problem.size})`
+              : `모드 ${mode} · ${info.title}${problem?.custom || problem?.retryNoteId ? '' : ' · 연습'}`
+        }
+        emoji={info.emoji}
+        instruction={instruction}
+      />
       <div className="flex-1 min-h-0 flex gap-3 p-3">
         <div className="flex-1 min-w-0 flex flex-col gap-3">
           <div className={`flex-1 min-h-0 flex gap-3 ${success ? 'pointer-events-none' : ''}`}>{boards}</div>

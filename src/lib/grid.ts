@@ -16,17 +16,19 @@ export const totalOf = (heights: number[]) => heights.reduce((a, b) => a + b, 0)
 
 export const ELEV_NORMAL = 30;
 export const ELEV_TOP = 88;
+export const ELEV_MIN = 8;
+export const isTopView = (v: ViewState) => v.el >= 80;
 
 export function cameraDirection(view: ViewState): THREE.Vector3 {
   const az = THREE.MathUtils.degToRad(view.az);
-  const el = THREE.MathUtils.degToRad(view.top ? ELEV_TOP : ELEV_NORMAL);
+  const el = THREE.MathUtils.degToRad(view.el);
   return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
 }
 
 /** 숨은 블록 판정용 대략적인 카메라 위치 */
 export function approxCameraPos(view: ViewState, size: number, maxH: number) {
   const dist = size * 2.2 + maxH + 5;
-  return cameraDirection(view).multiplyScalar(dist).add(new THREE.Vector3(0, view.top ? 0 : maxH * 0.35, 0));
+  return cameraDirection(view).multiplyScalar(dist).add(new THREE.Vector3(0, isTopView(view) ? 0 : maxH * 0.35, 0));
 }
 
 /* ---------------- 레이 피킹 ---------------- */
@@ -243,17 +245,18 @@ export function generateHeights(size: number, maxH: number, minB: number, maxB: 
   return h;
 }
 
-export const DEFAULT_VIEW: ViewState = { az: 45, top: false };
+export const DEFAULT_VIEW: ViewState = { az: 45, el: ELEV_NORMAL };
 
-/** 모드 2: 가능하면 기본 시점에서 숨은 블록이 1개 이상 있는 문제 */
-export function generateCountProblem(size: number, maxH: number, minB: number, maxB: number): number[] {
+/** 모드 2: 가능하면 기본 시점에서 숨은 블록이 minHidden개 이상 있는 문제 */
+export function generateCountProblem(size: number, maxH: number, minB: number, maxB: number, minHidden = 1): number[] {
   const hiB = Math.min(maxB, 25);
   const loB = Math.min(minB, hiB);
+  const cam = approxCameraPos(DEFAULT_VIEW, size, maxH);
   let best = generateHeights(size, maxH, loB, hiB);
-  let bestHidden = computeHidden(best, size, approxCameraPos(DEFAULT_VIEW, size, maxH)).size;
-  for (let i = 0; i < 80 && bestHidden < 1; i++) {
+  let bestHidden = computeHidden(best, size, cam).size;
+  for (let i = 0; i < 80 && bestHidden < minHidden; i++) {
     const h = generateHeights(size, maxH, loB, hiB);
-    const n = computeHidden(h, size, approxCameraPos(DEFAULT_VIEW, size, maxH)).size;
+    const n = computeHidden(h, size, cam).size;
     if (n > bestHidden) {
       best = h;
       bestHidden = n;

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { Star, ArrowRight, Home, BookOpen } from 'lucide-react';
+import { Star, ArrowRight, Home, BookOpen, LayoutGrid, RotateCcw } from 'lucide-react';
 import { useGame } from '../store';
+import { stageCount } from '../lib/stages';
 import { BUILDINGS, titleFor } from '../lib/buildings';
 import { sfxStar, unlockAudio } from '../lib/audio';
 
@@ -19,6 +20,8 @@ export function SuccessModal() {
   const nextProblem = useGame((s) => s.nextProblem);
   const goLobby = useGame((s) => s.goLobby);
   const goNotes = useGame((s) => s.goNotes);
+  const goStages = useGame((s) => s.goStages);
+  const nextStage = useGame((s) => s.nextStage);
 
   useEffect(() => {
     if (!success) return;
@@ -35,7 +38,7 @@ export function SuccessModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6">
-      <div className="mc-paper animate-pop w-[min(620px,94vw)] p-7 text-center relative">
+      <div className="mc-paper animate-pop w-[min(720px,94vw)] p-7 text-center relative">
         {success.stamped && (
           <div className="absolute -top-6 -right-6 animate-stamp">
             <div className="w-32 h-32 rounded-full border-[6px] border-red-600 text-red-600 flex flex-col items-center justify-center bg-white/90 font-black leading-tight shadow-lg">
@@ -47,15 +50,25 @@ export function SuccessModal() {
         <div className="text-[52px] font-black text-[#3c9a2a] leading-tight" style={{ textShadow: '0 3px 0 #1f5a14' }}>
           참 잘했어요!
         </div>
+        {success.stage !== undefined && (
+          <div className="text-[22px] font-black text-stone-600 -mt-1">스테이지 {success.stage + 1} 클리어!</div>
+        )}
         <div className="flex justify-center gap-3 my-4">
-          {Array.from({ length: success.stars }).map((_, i) => (
+          {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pop" style={{ animationDelay: `${200 + i * 220}ms` }}>
-              <Star size={80} fill="#ffd84a" color="#9a6b00" strokeWidth={2} />
+              {i < success.stars ? (
+                <Star size={80} fill="#ffd84a" color="#9a6b00" strokeWidth={2} />
+              ) : (
+                <Star size={80} fill="#e8dcc0" color="#bba98a" strokeWidth={2} />
+              )}
             </div>
           ))}
         </div>
         <div className="text-[22px] font-extrabold text-stone-700">
           별 {success.stars}개를 받았어요! {success.firstTry ? '한 번에 맞혔어요 👏' : '끝까지 해냈어요 💪'}
+          {success.stage !== undefined && success.stars < 3 && (
+            <div className="text-[16px] font-bold text-stone-500 mt-1">한 번에 맞히면 별 3개! 다시 도전해도 좋아요.</div>
+          )}
         </div>
         {newB.length > 0 && (
           <div className="mt-4 rounded-2xl bg-[#e3ffd9] border-4 border-[#3c9a2a] p-3 flex items-center justify-center gap-3">
@@ -70,7 +83,7 @@ export function SuccessModal() {
             {title.emoji} 새 칭호: {title.name}!
           </div>
         )}
-        <div className="flex gap-3 mt-6 justify-center">
+        <div className="flex gap-3 mt-6 justify-center flex-wrap">
           <button
             className="mc-btn mc-wood h-[72px] px-5 text-[20px]"
             onClick={() => {
@@ -84,6 +97,22 @@ export function SuccessModal() {
             <button className="mc-btn mc-blue h-[72px] px-6 text-[22px]" onClick={goNotes}>
               <BookOpen size={28} strokeWidth={3} /> 오답노트로
             </button>
+          ) : problem?.stage !== undefined ? (
+            <>
+              <button className="mc-btn mc-wood h-[72px] px-4 text-[18px]" onClick={() => goStages(problem.mode)}>
+                <LayoutGrid size={26} strokeWidth={3} /> 스테이지
+              </button>
+              {success.stars < 3 && (
+                <button className="mc-btn mc-blue h-[72px] px-4 text-[18px]" onClick={nextProblem}>
+                  <RotateCcw size={26} strokeWidth={3} /> 한 번 더
+                </button>
+              )}
+              {problem.stage + 1 < stageCount(problem.mode) && (
+                <button className="mc-btn mc-green h-[72px] px-6 text-[22px]" onClick={nextStage}>
+                  다음 스테이지 <ArrowRight size={30} strokeWidth={3.5} />
+                </button>
+              )}
+            </>
           ) : (
             <button className="mc-btn mc-green h-[72px] px-8 text-[24px]" onClick={nextProblem}>
               다음 문제 <ArrowRight size={30} strokeWidth={3.5} />

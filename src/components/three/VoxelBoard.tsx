@@ -3,7 +3,6 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Board, BlockType, ViewState } from '../../types';
 import {
-  ELEV_NORMAL,
   ELEV_TOP,
   approxCameraPos,
   blockKey,
@@ -48,9 +47,10 @@ export interface VoxelBoardProps {
 /* ---------------- 카메라 ---------------- */
 
 const fitCam = new THREE.PerspectiveCamera();
+const ELEV_MIN_FIT = 10;
 const fitCache = new Map<string, number>();
 
-/** 모든 방향(45도 간격)에서 판 전체가 화면 안에 들어오는 카메라 거리 */
+/** 모든 방향(15도 간격)에서 판 전체가 화면 안에 들어오는 카메라 거리 */
 function fitDistance(fov: number, aspect: number, elDeg: number, size: number, fitH: number) {
   const key = `${fov}|${aspect.toFixed(3)}|${elDeg}|${size}|${fitH}`;
   const hit = fitCache.get(key);
@@ -58,7 +58,7 @@ function fitDistance(fov: number, aspect: number, elDeg: number, size: number, f
   const h = size / 2;
   const cy = (fitH - 1) / 2;
   const corners: THREE.Vector3[] = [];
-  for (const x of [-h, h]) for (const y of [-0.5, fitH]) for (const z of [-h, h]) corners.push(new THREE.Vector3(x, y, z));
+  for (const x of [-h, h]) for (const y of [-1, fitH + 0.15]) for (const z of [-h, h]) corners.push(new THREE.Vector3(x, y, z));
   fitCam.fov = fov;
   fitCam.aspect = aspect;
   fitCam.near = 0.1;
@@ -67,7 +67,7 @@ function fitDistance(fov: number, aspect: number, elDeg: number, size: number, f
   const el = THREE.MathUtils.degToRad(elDeg);
   const v = new THREE.Vector3();
   let best = 0;
-  for (let a = 0; a < 360; a += 45) {
+  for (let a = 0; a < 360; a += 15) {
     const az = THREE.MathUtils.degToRad(a);
     let lo = 1;
     let hi = 120;
@@ -78,7 +78,7 @@ function fitDistance(fov: number, aspect: number, elDeg: number, size: number, f
       fitCam.updateMatrixWorld();
       const ok = corners.every((c) => {
         v.copy(c).project(fitCam);
-        return Math.abs(v.x) <= 0.97 && Math.abs(v.y) <= 0.9 && v.z < 1;
+        return Math.abs(v.x) <= 0.92 && Math.abs(v.y) <= 0.84 && v.z < 1;
       });
       if (ok) hi = mid;
       else lo = mid;
@@ -91,12 +91,14 @@ function fitDistance(fov: number, aspect: number, elDeg: number, size: number, f
 
 function CameraRig({ view, size, fitH, zoom = 1 }: { view: ViewState; size: number; fitH: number; zoom?: number }) {
   const { camera, size: vp } = useThree();
-  const cur = useRef({ az: view.az, el: view.top ? ELEV_TOP : ELEV_NORMAL, dist: 0, cy: (fitH - 1) / 2 });
+  const cur = useRef({ az: view.az, el: view.el, dist: 0, cy: (fitH - 1) / 2 });
   useFrame((_, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
-    const tEl = view.top ? ELEV_TOP : ELEV_NORMAL;
+    const tEl = view.el;
+    // 지금 각도(5도 단위)에 맞춰 판 전체가 들어오는 거리 — 부드럽게 따라가므로 출렁이지 않음
+    const fitEl = Math.max(ELEV_MIN_FIT, Math.min(ELEV_TOP, Math.round(tEl / 5) * 5));
     const aspect = vp.width / Math.max(1, vp.height);
-    const tDist = fitDistance(cam.fov, aspect, tEl, size, fitH) * zoom;
+    const tDist = fitDistance(cam.fov, aspect, fitEl, size, fitH) * zoom;
     const first = cur.current.dist === 0;
     const k = first ? 1 : 1 - Math.exp(-dt * 7);
     const c = cur.current;
@@ -291,7 +293,7 @@ function Interaction({ id, size, heights }: { id: string; size: number; heights:
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       const dt = performance.now() - down.t;
       down = null;
-      if (moved > 14 || dt > 700) return;
+      if (moved > DRAG_THRESHOLD || dt > 700) return;
       const hit = rayAt(e.clientX, e.clientY);
       if (hit && hit.normal) useGame.getState().removeTop(hit.z * size + hit.x);
     };
@@ -302,15 +304,68 @@ function Interaction({ id, size, heights }: { id: string; size: number; heights:
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onCancel);
-    el.addEventListener('pointerleave', onCancel);
     return () => {
       unregister();
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onCancel);
-      el.removeEventListener('pointerleave', onCancel);
     };
   }, [camera, gl, id, size]);
+  return null;
+}
+
+/* ---------------- 손가락으로 끌어서 각도 바꾸기 ---------------- */
+
+export const DRAG_THRESHOLD = 12;
+
+function DragRotate() {
+  const { gl } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    let start: { x: number; y: number; az: number; el: number; id: number } | null = null;
+    let rotating = false;
+    let pointers = 0;
+    const onDown = (e: PointerEvent) => {
+      pointers++;
+      const g = useGame.getState();
+      if (!g.settings.dragRotate || pointers > 1) {
+        start = null;
+        return;
+      }
+      start = { x: e.clientX, y: e.clientY, az: g.view.az, el: g.view.el, id: e.pointerId };
+      rotating = false;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!rotating && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      if (!rotating) {
+        rotating = true;
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          /* 무시 */
+        }
+      }
+      // 오른쪽으로 끌면 물체가 오른쪽으로 돌아가도록
+      useGame.getState().setView({ az: start.az - dx * 0.4, el: start.el + dy * 0.3 });
+    };
+    const onEnd = (e: PointerEvent) => {
+      pointers = Math.max(0, pointers - 1);
+      if (start && e.pointerId === start.id) start = null;
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onEnd);
+    el.addEventListener('pointercancel', onEnd);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onEnd);
+      el.removeEventListener('pointercancel', onEnd);
+    };
+  }, [gl]);
   return null;
 }
 
@@ -320,11 +375,14 @@ function Scene(p: VoxelBoardProps) {
   const { board, size, maxH, view, xray, layerColors, feedbackTarget, floorNumbers, showComplete } = p;
   const heights = useMemo(() => heightsOf(board), [board]);
   const hKey = heights.join(',');
+  // 드래그로 돌릴 때 숨은 블록 계산을 5도 단위로만 다시 함
+  const azKey = Math.round(view.az / 5);
+  const elKey = Math.round(view.el / 5);
 
   const hidden = useMemo(
-    () => (xray ? computeHidden(heights, size, approxCameraPos(view, size, maxH)) : null),
+    () => (xray ? computeHidden(heights, size, approxCameraPos({ az: azKey * 5, el: elKey * 5 }, size, maxH)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [xray, hKey, size, maxH, view.az, view.top],
+    [xray, hKey, size, maxH, azKey, elKey],
   );
   const diff = useMemo(
     () => (feedbackTarget ? diffHeights(heights, feedbackTarget, size) : null),
@@ -412,6 +470,7 @@ function Scene(p: VoxelBoardProps) {
       {extras}
       {p.interactive && <Ghost id={p.id} board={board} size={size} maxH={maxH} />}
       {p.interactive && <Interaction id={p.id} size={size} heights={heights} />}
+      <DragRotate />
       {p.showEffects && <Effects />}
     </>
   );

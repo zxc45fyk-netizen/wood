@@ -20,7 +20,7 @@ export type Board = Column[];
 export type Mode = 1 | 2 | 3 | 4;
 export type LearningMode = 1 | 2 | 3;
 
-export type Screen = 'lobby' | 'play' | 'notes' | 'editor';
+export type Screen = 'lobby' | 'stages' | 'play' | 'notes' | 'editor';
 
 export interface Settings {
   size: number; // 2~5
@@ -33,6 +33,10 @@ export interface Settings {
   mode3InstantHint: boolean;
   rotateStep: 45 | 90;
   answerInput: 'pad' | 'choice';
+  /** 손가락으로 화면을 끌어서 각도 바꾸기 */
+  dragRotate: boolean;
+  /** 선생님용: 모든 스테이지 열기 */
+  unlockAllStages: boolean;
 }
 
 export interface Problem {
@@ -45,6 +49,8 @@ export interface Problem {
   custom?: boolean;
   /** 오답노트에서 다시 도전 중이면 해당 노트 id */
   retryNoteId?: string;
+  /** 스테이지 번호 (0부터). 없으면 연습 문제 */
+  stage?: number;
 }
 
 export interface WrongNote {
@@ -66,7 +72,8 @@ export interface WrongNote {
 export interface ViewState {
   /** 누적 방위각(도). 래핑하지 않아 항상 짧은 방향으로 부드럽게 회전 */
   az: number;
-  top: boolean;
+  /** 높이각(도): 8 ~ 88, 80 이상이면 '위에서 보기' */
+  el: number;
 }
 
 export interface Effect {
@@ -78,6 +85,9 @@ export interface Effect {
 
 export interface SuccessInfo {
   stars: number;
+  /** 스테이지 클리어였다면 번호 */
+  stage?: number;
+  newBest?: boolean;
   firstTry: boolean;
   newBuildings: string[];
   stamped: boolean;

@@ -90,7 +90,7 @@ export function TeacherPanel() {
           </button>
         </div>
 
-        <Section title="📚 학습 모드 바로 시작">
+        <Section title="📚 연습 문제 바로 시작 (아래 난이도 설정 사용)">
           <div className="grid grid-cols-2 gap-2">
             {([1, 2, 3, 4] as Mode[]).map((m) => (
               <button
@@ -133,7 +133,7 @@ export function TeacherPanel() {
           </div>
         </Section>
 
-        <Section title="🎚️ 난이도 세부 조절">
+        <Section title="🎚️ 연습 문제 난이도 (스테이지는 자동 난이도)">
           <Slider label="최대 층수" value={s.maxHeight} min={2} max={4} unit="층" onChange={(v) => update({ maxHeight: v })} />
           <Slider
             label="블록 개수 (최소)"
@@ -177,6 +177,18 @@ export function TeacherPanel() {
             desc="문제를 시작할 때 층별 색깔로 보여 줘요"
             value={s.layerColorsDefault}
             onChange={(v) => update({ layerColorsDefault: v })}
+          />
+          <Toggle
+            label="👆 손가락으로 끌어서 화면 돌리기"
+            desc="끄면 회전 버튼으로만 돌릴 수 있어요"
+            value={s.dragRotate}
+            onChange={(v) => update({ dragRotate: v })}
+          />
+          <Toggle
+            label="🔓 모든 스테이지 열기"
+            desc="앞 스테이지를 안 깨도 원하는 단계로 바로 갈 수 있어요"
+            value={s.unlockAllStages}
+            onChange={(v) => update({ unlockAllStages: v })}
           />
           <Toggle label="🔊 음성 자동 읽기" desc="문제와 안내를 자동으로 읽어 줘요" value={s.autoRead} onChange={(v) => update({ autoRead: v })} />
           <Toggle

@@ -3,6 +3,7 @@ import { useGame } from './store';
 import { LobbyScreen } from './screens/LobbyScreen';
 import { PlayScreen } from './screens/PlayScreen';
 import { NotesScreen } from './screens/NotesScreen';
+import { StageScreen } from './screens/StageScreen';
 import { EditorScreen } from './screens/EditorScreen';
 import { DragLayer } from './components/BlockPalette';
 import { Toast } from './components/Controls';
@@ -30,6 +31,7 @@ export default function App() {
   return (
     <div className="h-[100dvh] w-full select-none overflow-hidden">
       {screen === 'lobby' && <LobbyScreen />}
+      {screen === 'stages' && <StageScreen />}
       {screen === 'play' && <PlayScreen />}
       {screen === 'notes' && <NotesScreen />}
       {screen === 'editor' && <EditorScreen />}

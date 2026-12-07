@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Star, Settings as Gear, BookOpen, Volume2 } from 'lucide-react';
 import { MODE_INFO, useGame } from '../store';
+import { stageCount } from '../lib/stages';
 import { TownScene } from '../components/three/TownScene';
 import { BUILDINGS, nextBuilding, titleFor } from '../lib/buildings';
 import { blockIconURL } from '../lib/textures';
-import type { BlockType, Mode } from '../types';
+import type { BlockType, LearningMode, Mode } from '../types';
 import { sfxClick, unlockAudio } from '../lib/audio';
 import { speak } from '../lib/tts';
 
@@ -22,6 +23,8 @@ export function LobbyScreen() {
   const creation = useGame((s) => s.townCreation);
   const notes = useGame((s) => s.notes);
   const startMode = useGame((s) => s.startMode);
+  const goStages = useGame((s) => s.goStages);
+  const stageProgress = useGame((s) => s.stageProgress);
   const goNotes = useGame((s) => s.goNotes);
   const setTeacherOpen = useGame((s) => s.setTeacherOpen);
   const markBuiltSeen = useGame((s) => s.markBuiltSeen);
@@ -46,7 +49,7 @@ export function LobbyScreen() {
   return (
     <div className="relative h-full sky-bg overflow-hidden">
       <div className="absolute inset-0">
-        <TownScene built={built} growFrom={growFrom} creation={creation} />
+        <TownScene built={built} growFrom={growFrom} creation={creation} nextId={next?.id} />
       </div>
 
       {/* 상단 */}
@@ -100,38 +103,47 @@ export function LobbyScreen() {
         </button>
       </div>
 
+      {/* 마을 돌리기 안내 */}
+      <div className="absolute left-4 bottom-[172px] mc-panel px-3 py-1.5 text-[14px] font-bold pointer-events-none opacity-90">
+        👆 마을을 끌어서 돌려 보고, 두 손가락으로 크게 볼 수 있어요
+      </div>
+
       {/* 하단 모드 카드 */}
       <div className="absolute left-0 right-0 bottom-0 p-4 flex gap-3 items-end">
         {([1, 2, 3, 4] as Mode[]).map((m) => {
           const c = MODE_CARD[m];
+          const list = m < 4 ? stageProgress[String(m) as '1' | '2' | '3'] ?? [] : [];
+          const cleared = list.filter((v) => v > 0).length;
           return (
             <button
               key={m}
-              className={`mc-btn ${c.color} flex-1 h-[150px] flex-col gap-1 !px-2`}
+              className={`mc-btn ${c.color} relative flex-1 min-w-0 h-[150px] flex-col justify-center gap-1 !px-2 !py-2 overflow-hidden`}
               onClick={() => {
                 unlockAudio();
                 sfxClick();
-                startMode(m);
+                if (m === 4) startMode(4);
+                else goStages(m as LearningMode);
                 if (autoRead) speak(MODE_INFO[m].title);
               }}
             >
-              <img
-                src={blockIconURL(c.icon, c.layer)}
-                width={64}
-                height={64}
-                alt=""
-                style={{ imageRendering: 'pixelated' }}
-              />
-              <span className="text-[13px] opacity-90 leading-none">{m < 4 ? `모드 ${m}` : '쉬어 가기'}</span>
-              <span className="text-[22px] leading-tight">
+              <span className="absolute top-1.5 left-2 rounded-md bg-black/30 px-1.5 py-0.5 text-[12px] leading-none">
+                {m < 4 ? `모드 ${m}` : '쉬어 가기'}
+              </span>
+              {m < 4 && (
+                <span className="absolute top-1.5 right-2 rounded-md bg-black/30 px-1.5 py-0.5 text-[12px] leading-none">
+                  ⭐ {cleared}/{stageCount(m as LearningMode)}
+                </span>
+              )}
+              <img src={blockIconURL(c.icon, c.layer)} width={54} height={54} alt="" style={{ imageRendering: 'pixelated' }} className="mt-3" />
+              <span className="text-[21px] leading-tight whitespace-nowrap">
                 {MODE_INFO[m].emoji} {MODE_INFO[m].short}
               </span>
-              <span className="text-[14px] leading-none opacity-90">{c.desc}</span>
+              <span className="text-[14px] leading-tight opacity-90 whitespace-nowrap">{c.desc}</span>
             </button>
           );
         })}
         <button
-          className="mc-btn mc-orange w-[170px] h-[150px] flex-col gap-1 !px-2 relative"
+          className="mc-btn mc-orange w-[170px] shrink-0 h-[150px] flex-col justify-center gap-1 !px-2 !py-2 relative"
           onClick={() => {
             unlockAudio();
             sfxClick();
@@ -139,7 +151,7 @@ export function LobbyScreen() {
             if (autoRead) speak('친절한 오답노트');
           }}
         >
-          <BookOpen size={52} strokeWidth={2.6} />
+          <BookOpen size={46} strokeWidth={2.6} />
           <span className="text-[22px] leading-tight">📒 오답노트</span>
           <span className="text-[14px] leading-none opacity-90">다시 도전해요</span>
           {todo > 0 && (

@@ -1,12 +1,12 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Board, BlockType } from '../../types';
-import { BUILDINGS, type Voxel } from '../../lib/buildings';
+import { BUILDINGS, ISLAND_MAX, ISLAND_MIN, TOWN_LAYOUT, type Voxel } from '../../lib/buildings';
 import { BOX_GEO, blockMaterials } from './materials';
 
-const ISLAND_MIN = -12;
-const ISLAND_MAX = 11;
+const PLAZA = 4;
+const SPAN = ISLAND_MAX - ISLAND_MIN + 1;
 const tmp = new THREE.Object3D();
 
 /** 같은 종류의 블록을 InstancedMesh 하나로 그려 성능 확보 */
@@ -53,31 +53,33 @@ function InstancedType({ type, list, shadows }: { type: BlockType; list: Voxel[]
 }
 
 function Island() {
-  const voxels = useMemo(() => {
-    const v: Voxel[] = [];
+  const { ground, path } = useMemo(() => {
+    const g: Voxel[] = [];
+    const half = SPAN / 2;
     for (let x = ISLAND_MIN; x <= ISLAND_MAX; x++)
       for (let z = ISLAND_MIN; z <= ISLAND_MAX; z++) {
-        v.push({ p: [x, -1, z], t: 'grass' });
-        // 둥근 섬 모양 아래층
+        g.push({ p: [x, -1, z], t: 'grass' });
+        // 아래로 갈수록 좁아지는 떠 있는 섬
         const r = Math.hypot(x + 0.5, z + 0.5);
-        if (r < 10.5) v.push({ p: [x, -2, z], t: 'stone' });
-        if (r < 7) v.push({ p: [x, -3, z], t: 'stone' });
+        if (r < half * 0.95) g.push({ p: [x, -2, z], t: 'stone' });
+        if (r < half * 0.7) g.push({ p: [x, -3, z], t: 'stone' });
+        if (r < half * 0.4) g.push({ p: [x, -4, z], t: 'stone' });
       }
-    // 가운데 십자 길
+    const p: Voxel[] = [];
     for (let i = ISLAND_MIN; i <= ISLAND_MAX; i++) {
-      if (i < -3 || i > 3) {
-        v.push({ p: [i, -0.94, 0] as [number, number, number], t: 'sand' });
-        v.push({ p: [0, -0.94, i] as [number, number, number], t: 'sand' });
+      if (i < -PLAZA || i > PLAZA) {
+        p.push({ p: [i, 0, 0], t: 'sand' });
+        p.push({ p: [0, 0, i], t: 'sand' });
       }
     }
-    return v;
+    return { ground: g, path: p };
   }, []);
-  // 길은 얇게 보이도록 살짝만 올린다
   return (
     <group>
-      <Voxels voxels={voxels.filter((v) => v.t !== 'sand')} />
+      <Voxels voxels={ground} />
+      {/* 길은 얇게 */}
       <group scale={[1, 0.08, 1]} position={[0, -0.02, 0]}>
-        <Voxels voxels={voxels.filter((v) => v.t === 'sand').map((v) => ({ ...v, p: [v.p[0], 0, v.p[2]] }))} shadows={false} />
+        <Voxels voxels={path} shadows={false} />
       </group>
     </group>
   );
@@ -85,11 +87,8 @@ function Island() {
 
 function Trees() {
   const voxels = useMemo(() => {
-    const spots: [number, number][] = [
-      [-12, 0], [10, 10], [-1, 10], [10, -3], [-5, 2], [2, 6], [11, -11], [-12, 11],
-    ];
     const v: Voxel[] = [];
-    spots.forEach(([x, z]) => {
+    TOWN_LAYOUT.trees.forEach(([x, z]) => {
       for (let y = 0; y < 3; y++) v.push({ p: [x, y, z], t: 'log' });
       for (let dx = -1; dx <= 1; dx++)
         for (let dz = -1; dz <= 1; dz++) {
@@ -102,58 +101,79 @@ function Trees() {
   return <Voxels voxels={voxels} />;
 }
 
-/** 아직 짓지 않은 건물 자리 (모래 터) */
-function Lot({ at }: { at: [number, number] }) {
+/** 다음에 지어질 건물 자리: 모래 터 + 둥실 떠 있는 금 블록 */
+function NextLot({ id }: { id: string }) {
+  const a = TOWN_LAYOUT.area.get(id);
+  const marker = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const t = performance.now() / 1000;
+    if (marker.current) {
+      marker.current.rotation.y = t * 1.2;
+      marker.current.position.y = 2.2 + Math.sin(t * 2.5) * 0.35;
+    }
+  });
+  if (!a) return null;
+  const cx = (a.x0 + a.x1 + 1) / 2;
+  const cz = (a.z0 + a.z1 + 1) / 2;
   return (
-    <mesh position={[at[0] + 1.5, 0.03, at[1] + 1.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[3, 3]} />
-      <meshLambertMaterial color="#e8d79c" />
-    </mesh>
+    <group position={[cx, 0, cz]}>
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[a.x1 - a.x0 + 1, a.z1 - a.z0 + 1]} />
+        <meshLambertMaterial color="#e8d79c" />
+      </mesh>
+      <mesh ref={marker} geometry={BOX_GEO} material={blockMaterials('gold', null, 'normal')} scale={0.9} castShadow />
+    </group>
   );
 }
 
 function Building({ id, grow }: { id: string; grow: boolean }) {
   const def = BUILDINGS.find((b) => b.id === id)!;
+  const at = TOWN_LAYOUT.at.get(id) ?? [0, 0];
   const all = useMemo(() => def.build(), [def]);
-  const still = useMemo(() => all.filter((v) => !v.part), [all]);
+  const still = useMemo(() => all.filter((v) => v.part !== 'blade'), [all]);
   const blades = useMemo(() => all.filter((v) => v.part === 'blade'), [all]);
-  const light = all.find((v) => v.part === 'light');
+  const isLighthouse = id === 'lighthouse';
+  const light = isLighthouse ? all.find((v) => v.part === 'light') : undefined;
   const group = useRef<THREE.Group>(null);
   const bladeRef = useRef<THREE.Group>(null);
   const beam = useRef<THREE.Mesh>(null);
   const born = useRef(performance.now());
   useFrame((_, dt) => {
+    const now = performance.now();
     if (group.current) {
-      const t = (performance.now() - born.current) / 1000 - 0.6;
+      const t = (now - born.current) / 1000 - 0.6;
       const k = grow ? Math.max(0.001, Math.min(1, t / 1.4)) : 1;
       const e = 1 - Math.pow(1 - k, 3);
       group.current.scale.set(1, e, 1);
+      group.current.position.y = def.bob ? Math.sin(now / 900) * 0.4 + 0.4 : 0;
     }
     if (bladeRef.current) bladeRef.current.rotation.z += dt * 0.9;
     if (beam.current) beam.current.rotation.y += dt * 1.2;
   });
   const pv = def.pivot ?? [0, 0, 0];
   return (
-    <group ref={group} position={[def.at[0], 0, def.at[1]]}>
-      <Voxels voxels={still} />
-      {blades.length > 0 && (
-        <group position={[pv[0] + 0.5, pv[1] + 0.5, pv[2] + 0.5]}>
-          <group ref={bladeRef}>
-            <group position={[-(pv[0] + 0.5), -(pv[1] + 0.5), -(pv[2] + 0.5)]}>
-              <Voxels voxels={blades} shadows={false} />
+    <group position={[at[0], 0, at[1]]}>
+      <group ref={group}>
+        <Voxels voxels={still} />
+        {blades.length > 0 && (
+          <group position={[pv[0] + 0.5, pv[1] + 0.5, pv[2] + 0.5]}>
+            <group ref={bladeRef}>
+              <group position={[-(pv[0] + 0.5), -(pv[1] + 0.5), -(pv[2] + 0.5)]}>
+                <Voxels voxels={blades} shadows={false} />
+              </group>
             </group>
           </group>
-        </group>
-      )}
-      {light && (
-        <group position={[light.p[0] + 0.5, light.p[1] + 0.5, light.p[2] + 0.5]}>
-          <pointLight color="#ffd76a" intensity={6} distance={10} />
-          <mesh ref={beam}>
-            <boxGeometry args={[7, 0.25, 0.25]} />
-            <meshBasicMaterial color="#fff3b0" transparent opacity={0.45} depthWrite={false} />
-          </mesh>
-        </group>
-      )}
+        )}
+        {light && (
+          <group position={[light.p[0] + 0.5, light.p[1] + 0.5, light.p[2] + 0.5]}>
+            <pointLight color="#ffd76a" intensity={6} distance={10} />
+            <mesh ref={beam}>
+              <boxGeometry args={[7, 0.25, 0.25]} />
+              <meshBasicMaterial color="#fff3b0" transparent opacity={0.45} depthWrite={false} />
+            </mesh>
+          </group>
+        )}
+      </group>
     </group>
   );
 }
@@ -177,60 +197,129 @@ function Plaza({ creation }: { creation: Board | null }) {
     return v;
   }, [creation]);
   return (
-    <group position={[-0.5, -0.6, -0.5]} scale={[1, 1, 1]}>
+    <group position={[-0.5, -0.6, -0.5]}>
       <Voxels voxels={voxels} />
     </group>
   );
 }
 
+/**
+ * 마을 카메라: 손가락(마우스)으로 끌어서 돌리기, 두 손가락(휠)으로 확대·축소.
+ * 가만히 두면 천천히 혼자 돌아감.
+ */
 function TownCamera() {
-  useFrame(({ camera, size }) => {
-    const t = performance.now() / 1000;
-    const az = t * 0.05 + 0.6;
-    const el = 0.6;
-    // 화면이 좁으면 더 멀리서 보기
+  const { gl, size } = useThree();
+  const st = useRef({ az: 0.6, el: 0.62, zoom: 1, last: -1e9 });
+  const cur = useRef({ az: 0.6, el: 0.62, zoom: 1 });
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinch0 = 0;
+    let zoom0 = 1;
+    const onDown = (e: PointerEvent) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* 무시 */
+      }
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+        zoom0 = st.current.zoom;
+      }
+      st.current.last = performance.now();
+    };
+    const onMove = (e: PointerEvent) => {
+      const prev = pts.get(e.pointerId);
+      if (!prev) return;
+      const p = { x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, p);
+      const s = st.current;
+      s.last = performance.now();
+      if (pts.size === 1) {
+        s.az -= (p.x - prev.x) * 0.006;
+        s.el = Math.max(0.2, Math.min(1.4, s.el + (p.y - prev.y) * 0.005));
+      } else if (pts.size === 2 && pinch0 > 0) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        s.zoom = Math.max(0.35, Math.min(1.4, zoom0 * (pinch0 / d)));
+      }
+    };
+    const onUp = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      pinch0 = 0;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const s = st.current;
+      s.zoom = Math.max(0.35, Math.min(1.4, s.zoom * (1 + e.deltaY * 0.001)));
+      s.last = performance.now();
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [gl]);
+
+  useFrame(({ camera }, dt) => {
+    const s = st.current;
+    // 5초 동안 안 만지면 천천히 자동 회전
+    if (performance.now() - s.last > 5000) s.az += dt * 0.05;
+    const c = cur.current;
+    const k = 1 - Math.exp(-dt * 8);
+    c.az += (s.az - c.az) * k;
+    c.el += (s.el - c.el) * k;
+    c.zoom += (s.zoom - c.zoom) * k;
     const aspect = size.width / Math.max(1, size.height);
-    const d = 52 * Math.max(1, 1.45 / aspect);
-    camera.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
+    const d = SPAN * 2.05 * Math.max(1, 1.45 / aspect) * c.zoom;
+    camera.position.set(Math.sin(c.az) * Math.cos(c.el) * d, Math.sin(c.el) * d, Math.cos(c.az) * Math.cos(c.el) * d);
     // 아래쪽 카드 영역을 피해 섬이 화면 위쪽에 오도록 살짝 아래를 바라봄
-    camera.lookAt(0, -3, 0);
+    camera.lookAt(0, -SPAN * 0.12 * c.zoom, 0);
   });
   return null;
 }
 
-export function TownScene({ built, growFrom, creation }: { built: string[]; growFrom: number; creation: Board | null }) {
+export function TownScene({ built, growFrom, creation, nextId }: { built: string[]; growFrom: number; creation: Board | null; nextId?: string }) {
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 1.75]}
-      camera={{ fov: 32, position: [20, 20, 20], near: 0.5, far: 300 }}
+      camera={{ fov: 32, position: [40, 40, 40], near: 0.5, far: 600 }}
       gl={{ antialias: true, alpha: true }}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'none', cursor: 'grab' }}
     >
       <TownCamera />
       <hemisphereLight args={['#e3f4ff', '#5a7d45', 0.9]} />
       <ambientLight intensity={0.5} />
       <directionalLight
-        position={[18, 30, 12]}
+        position={[30, 50, 20]}
         intensity={1.7}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
+        shadow-camera-left={-SPAN * 0.75}
+        shadow-camera-right={SPAN * 0.75}
+        shadow-camera-top={SPAN * 0.75}
+        shadow-camera-bottom={-SPAN * 0.75}
+        shadow-camera-far={200}
         shadow-bias={-0.0006}
       />
       <Island />
       <Trees />
       <Plaza creation={creation} />
-      {BUILDINGS.map((b) =>
-        built.includes(b.id) ? (
-          <Building key={b.id} id={b.id} grow={built.indexOf(b.id) >= growFrom} />
-        ) : (
-          <Lot key={b.id} at={b.at} />
-        ),
-      )}
+      {BUILDINGS.filter((b) => built.includes(b.id)).map((b) => (
+        <Building key={b.id} id={b.id} grow={built.indexOf(b.id) >= growFrom} />
+      ))}
+      {nextId && <NextLot id={nextId} />}
     </Canvas>
   );
 }
