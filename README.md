@@ -2,12 +2,17 @@
 
 특수교육대상 학생(중1, 학습 수준 초1)을 위한 태블릿용 3D 쌓기나무 학습 게임
 
-## 바로 쓰기 (설치 없음)
+## Vercel 배포
 
-- 태블릿 브라우저에서 https://zxc45fyk-netizen.github.io/wood/ 접속
-- 태블릿을 가로로 두고 사용
-- 홈 화면에 추가하면 앱처럼 열 수 있음 (사파리: 공유 → 홈 화면에 추가 / 크롬: 메뉴 → 홈 화면에 추가)
-- main 브랜치에 새 코드를 올리면 GitHub Actions가 자동으로 다시 배포함 (1~2분)
+1. https://vercel.com 에 GitHub 계정으로 로그인
+2. Add New → Project → `wood` 저장소 Import
+3. 설정은 자동 인식된 그대로 두고 Deploy
+   - Framework Preset: Vite
+   - Build Command: `npm run build`
+   - Output Directory: `dist`
+4. 배포가 끝나면 나오는 주소(예: `https://wood-xxxx.vercel.app`)를 태블릿 브라우저에서 열기
+- main 브랜치에 새 코드를 올리면 자동으로 다시 배포됨
+- 태블릿 홈 화면에 추가하면 앱처럼 열 수 있음 (사파리: 공유 → 홈 화면에 추가 / 크롬: 메뉴 → 홈 화면에 추가)
 
 ## 실행 방법 (PC에서 직접 실행)
 
