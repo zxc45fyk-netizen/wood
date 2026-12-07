@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --color-grass: #5da83f;
+  --color-grass-dark: #3b7d2f;
+  --color-dirt: #86603e;
+  --color-wood: #b8945f;
+  --color-stone: #8b8b8b;
+  --color-sky: #8fd3ff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: #0f2a1a;
+  color: #1f2937;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  display: block;
+}
+
+img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* 하늘 배경 */
+.sky-bg {
+  background:
+    radial-gradient(ellipse at 80% 10%, rgba(255, 255, 255, 0.55) 0%, transparent 40%),
+    linear-gradient(180deg, #7cc8ff 0%, #b9e6ff 55%, #e6f7ff 100%);
+}
+
+/* 마인크래프트 느낌의 블록 버튼 */
+.mc-btn {
+  --b: #7d7d7d;
+  --t: #a9a9a9;
+  --d: #4f4f4f;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 1rem;
+  border: 3px solid #1b1b1b;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--t) 0%, var(--b) 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -5px 0 var(--d),
+    0 4px 0 rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+  transition: transform 80ms ease, filter 80ms ease;
+  cursor: pointer;
+}
+.mc-btn:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 var(--d),
+    0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.mc-btn:disabled {
+  filter: grayscale(0.8) brightness(0.85);
+  opacity: 0.6;
+}
+.mc-green { --b: #4c9a2a; --t: #79c64f; --d: #2f6b18; }
+.mc-blue { --b: #2c7fd6; --t: #5eb0ff; --d: #1b5799; }
+.mc-orange { --b: #e07b12; --t: #ffae45; --d: #a2540a; }
+.mc-wood { --b: #9a7444; --t: #c9a46e; --d: #6b4f2e; }
+.mc-purple { --b: #7c4cc9; --t: #a97ff0; --d: #563493; }
+.mc-gold { --b: #d9a514; --t: #ffd84a; --d: #9a7409; color: #4a3200; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
+.mc-red { --b: #c2453a; --t: #ec7266; --d: #8a2a22; }
+.mc-on {
+  outline: 4px solid #fff36b;
+  outline-offset: 2px;
+  filter: brightness(1.08);
+}
+
+/* 패널 */
+.mc-panel {
+  background: rgba(30, 24, 16, 0.82);
+  border: 3px solid #120e08;
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 6px 0 rgba(0, 0, 0, 0.3);
+  color: #fff;
+}
+.mc-paper {
+  background: #fdf6e3;
+  border: 3px solid #3b2a14;
+  border-radius: 16px;
+  box-shadow: inset 0 -5px 0 #e6d7b0, 0 8px 0 rgba(0, 0, 0, 0.3);
+}
+
+.title-text {
+  font-weight: 900;
+  color: #fff;
+  text-shadow:
+    0 3px 0 #2a2a2a,
+    3px 0 0 #2a2a2a,
+    -3px 0 0 #2a2a2a,
+    0 -3px 0 #2a2a2a,
+    0 6px 0 rgba(0, 0, 0, 0.3);
+  letter-spacing: 0.02em;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+/* 3D 캔버스가 들어있는 창은 크기 측정이 틀어지지 않게 scale 없이 페이드만 */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade { animation: fade-in 220ms ease-out both; }
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-float { animation: float-y 2.4s ease-in-out infinite; }
+
+@keyframes wiggle-attn {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-6deg) scale(1.06); }
+  40% { transform: rotate(6deg) scale(1.06); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(4deg); }
+}
+.animate-attn { animation: wiggle-attn 0.9s ease-in-out 2; }
+
+@keyframes stamp {
+  0% { transform: scale(2.6) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(-12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+.animate-stamp { animation: stamp 500ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* 슬라이더 크게 */
+input[type="range"].big-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  border-radius: 999px;
+  background: #d6cbb0;
+  border: 2px solid #3b2a14;
+}
+input[type="range"].big-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #79c64f;
+  border: 3px solid #1b1b1b;
+  box-shadow: inset 0 -4px 0 #2f6b18;
+}
+input[type="range"].big-range::-moz-range-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #79c64f;
+  border: 3px solid #1b1b1b;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .portrait-only { display: flex !important; }
+}
