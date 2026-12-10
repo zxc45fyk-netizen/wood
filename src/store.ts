@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   answerInput: 'pad',
   dragRotate: true,
   unlockAllStages: false,
+  blockOutline: true,
 };
 
 export type StageProgress = Record<'1' | '2' | '3', number[]>;
@@ -154,6 +155,7 @@ interface SessionState {
 interface Actions {
   goLobby: () => void;
   goNotes: () => void;
+  goWorksheet: () => void;
   goStages: (mode: LearningMode) => void;
   startStage: (mode: LearningMode, stage: number) => void;
   nextStage: () => void;
@@ -256,6 +258,7 @@ export const useGame = create<GameState>()(
 
       goLobby: () => set({ screen: 'lobby', success: null, toast: null, teacherOpen: false }),
       goNotes: () => set({ screen: 'notes', success: null, toast: null, teacherOpen: false }),
+      goWorksheet: () => set({ screen: 'worksheet', success: null, toast: null, teacherOpen: false }),
       goStages: (mode) => set({ screen: 'stages', stageMode: mode, success: null, toast: null, teacherOpen: false }),
       startStage: (mode, stage) => get().loadProblem(makeStageProblem(mode, stage)),
       nextStage: () => {

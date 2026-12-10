@@ -5,6 +5,7 @@ import { PlayScreen } from './screens/PlayScreen';
 import { NotesScreen } from './screens/NotesScreen';
 import { StageScreen } from './screens/StageScreen';
 import { EditorScreen } from './screens/EditorScreen';
+import { WorksheetScreen } from './screens/WorksheetScreen';
 import { DragLayer } from './components/BlockPalette';
 import { Toast } from './components/Controls';
 import { SuccessModal } from './components/SuccessModal';
@@ -35,6 +36,7 @@ export default function App() {
       {screen === 'play' && <PlayScreen />}
       {screen === 'notes' && <NotesScreen />}
       {screen === 'editor' && <EditorScreen />}
+      {screen === 'worksheet' && <WorksheetScreen />}
       <Toast />
       <SuccessModal />
       <TeacherPanel />

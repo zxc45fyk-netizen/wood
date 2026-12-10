@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Star, Settings as Gear, BookOpen, Volume2 } from 'lucide-react';
+import { Star, Settings as Gear, BookOpen, Volume2, FileText } from 'lucide-react';
 import { MODE_INFO, useGame } from '../store';
 import { stageCount } from '../lib/stages';
 import { TownScene } from '../components/three/TownScene';
@@ -26,6 +26,7 @@ export function LobbyScreen() {
   const goStages = useGame((s) => s.goStages);
   const stageProgress = useGame((s) => s.stageProgress);
   const goNotes = useGame((s) => s.goNotes);
+  const goWorksheet = useGame((s) => s.goWorksheet);
   const setTeacherOpen = useGame((s) => s.setTeacherOpen);
   const markBuiltSeen = useGame((s) => s.markBuiltSeen);
   const autoRead = useGame((s) => s.settings.autoRead);
@@ -80,6 +81,19 @@ export function LobbyScreen() {
             {next ? `별 ${next.stars - stars}개 더 모으면 지어져요!` : '모든 건물을 다 지었어요! 👑'} · 건물 {built.length}/{BUILDINGS.length}
           </div>
         </div>
+        <button
+          className="mc-btn mc-gold h-16 px-4 pointer-events-auto flex-col gap-0 !py-1"
+          onClick={() => {
+            unlockAudio();
+            sfxClick();
+            goWorksheet();
+            if (autoRead) speak('쌓기나무 학습지');
+          }}
+          aria-label="학습지"
+        >
+          <FileText size={26} strokeWidth={3} />
+          <span className="text-[14px] leading-none">학습지</span>
+        </button>
         <button
           className="mc-btn mc-blue w-16 h-16 pointer-events-auto"
           onClick={() => {

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { X, Hammer, RotateCcw } from 'lucide-react';
+import { X, Hammer, RotateCcw, FileText } from 'lucide-react';
 import { MODE_INFO, useGame } from '../store';
 import type { Mode } from '../types';
 import { sfxClick } from '../lib/audio';
@@ -69,6 +69,7 @@ export function TeacherPanel() {
   const update = useGame((st) => st.updateSettings);
   const startMode = useGame((st) => st.startMode);
   const openEditor = useGame((st) => st.openEditor);
+  const goWorksheet = useGame((st) => st.goWorksheet);
   const resetProgress = useGame((st) => st.resetProgress);
   const mode = useGame((st) => st.mode);
   const screen = useGame((st) => st.screen);
@@ -179,6 +180,12 @@ export function TeacherPanel() {
             onChange={(v) => update({ layerColorsDefault: v })}
           />
           <Toggle
+            label="🔲 블록 윤곽선 보이기"
+            desc="블록마다 검은 테두리를 그려 한 개씩 세기 쉬워요"
+            value={s.blockOutline}
+            onChange={(v) => update({ blockOutline: v })}
+          />
+          <Toggle
             label="👆 손가락으로 끌어서 화면 돌리기"
             desc="끄면 회전 버튼으로만 돌릴 수 있어요"
             value={s.dragRotate}
@@ -222,6 +229,13 @@ export function TeacherPanel() {
           <p className="text-[15px] text-stone-600 mb-3">태블릿에서 직접 블록을 쌓아 문제를 만들고, 바로 학생에게 낼 수 있어요.</p>
           <button className="mc-btn mc-orange w-full h-16 text-[20px]" onClick={openEditor}>
             <Hammer size={28} strokeWidth={3} /> 문제 만들기 시작
+          </button>
+        </Section>
+
+        <Section title="📄 쌓기나무 학습지 (PDF)">
+          <p className="text-[15px] text-stone-600 mb-3">인쇄해서 쓰는 학습지를 만들어요. 기본 10쪽 학습지와, 칸을 색칠해 직접 만드는 나만의 학습지가 있어요.</p>
+          <button className="mc-btn mc-gold w-full h-16 text-[20px]" onClick={goWorksheet}>
+            <FileText size={28} strokeWidth={3} /> 학습지 만들기
           </button>
         </Section>
 

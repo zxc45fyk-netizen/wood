@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import type { BlockType } from '../../types';
 import { LAYER_STYLE, faceNames, numberTexture, pixelTexture } from '../../lib/textures';
 
@@ -7,6 +10,16 @@ export type Variant = 'normal' | 'faded' | 'hidden' | 'ghost' | 'ghostBlocked' |
 export const BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 export const HULL_GEO = new THREE.BoxGeometry(1.1, 1.1, 1.1);
 export const EDGE_GEO = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+
+/** 블록 윤곽선: 화면 크기와 상관없이 일정한 굵기(px)로 보이는 선 */
+const OUTLINE_GEO = new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)));
+export const outlineMat = new LineMaterial({ color: 0x1a1a1a, linewidth: 2.2, transparent: true, opacity: 0.85 });
+export function makeOutline() {
+  const l = new LineSegments2(OUTLINE_GEO, outlineMat);
+  l.renderOrder = 3;
+  l.raycast = () => {};
+  return l;
+}
 
 /** 펄스(반짝임) 애니메이션 대상 — 한 곳에서 시간에 따라 갱신 */
 export const pulsing = {

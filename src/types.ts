@@ -20,7 +20,7 @@ export type Board = Column[];
 export type Mode = 1 | 2 | 3 | 4;
 export type LearningMode = 1 | 2 | 3;
 
-export type Screen = 'lobby' | 'stages' | 'play' | 'notes' | 'editor';
+export type Screen = 'lobby' | 'stages' | 'play' | 'notes' | 'editor' | 'worksheet';
 
 export interface Settings {
   size: number; // 2~5
@@ -37,6 +37,8 @@ export interface Settings {
   dragRotate: boolean;
   /** 선생님용: 모든 스테이지 열기 */
   unlockAllStages: boolean;
+  /** 블록마다 검은 윤곽선 표시 */
+  blockOutline: boolean;
 }
 
 export interface Problem {

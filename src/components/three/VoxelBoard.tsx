@@ -17,7 +17,7 @@ import { registerBoard } from '../../lib/boardRegistry';
 import { useDrag } from '../../dragStore';
 import { useGame } from '../../store';
 import { badgeTexture } from '../../lib/textures';
-import { BOX_GEO, EDGE_GEO, HULL_GEO, blockMaterials, groundMaterials, pulsing, updatePulse, type Variant } from './materials';
+import { BOX_GEO, EDGE_GEO, HULL_GEO, blockMaterials, groundMaterials, makeOutline, pulsing, updatePulse, type Variant } from './materials';
 import { Effects } from './Effects';
 
 export interface VoxelBoardProps {
@@ -128,10 +128,12 @@ interface BlockProps {
   wiggle?: boolean;
   dropIn?: boolean;
   castShadow?: boolean;
+  outline?: boolean;
 }
 
-function Block({ pos, type, layer, variant, hull, edges, wiggle, dropIn = true, castShadow = true }: BlockProps) {
+function Block({ pos, type, layer, variant, hull, edges, wiggle, dropIn = true, castShadow = true, outline = false }: BlockProps) {
   const ref = useRef<THREE.Group>(null);
+  const outlineObj = useMemo(() => (outline ? makeOutline() : null), [outline]);
   const born = useRef(performance.now());
   const mats = blockMaterials(type, layer, variant);
   useFrame(() => {
@@ -165,7 +167,7 @@ function Block({ pos, type, layer, variant, hull, edges, wiggle, dropIn = true, 
         renderOrder={opaque ? 0 : 2}
       />
       {hull && <mesh geometry={HULL_GEO} material={hull} renderOrder={1} />}
-      {edges && <lineSegments geometry={EDGE_GEO} material={edges} renderOrder={3} />}
+      {edges ? <lineSegments geometry={EDGE_GEO} material={edges} renderOrder={3} /> : outlineObj && <primitive object={outlineObj} />}
     </group>
   );
 }
@@ -372,6 +374,7 @@ function DragRotate() {
 /* ---------------- 장면 ---------------- */
 
 function Scene(p: VoxelBoardProps) {
+  const outline = useGame((s) => s.settings.blockOutline);
   const { board, size, maxH, view, xray, layerColors, feedbackTarget, floorNumbers, showComplete } = p;
   const heights = useMemo(() => heightsOf(board), [board]);
   const hKey = heights.join(',');
@@ -411,6 +414,7 @@ function Scene(p: VoxelBoardProps) {
             edges={isHidden ? pulsing.edgeGold : null}
             wiggle={isExtra && !p.staticMarks}
             dropIn={!p.staticMarks}
+            outline={outline}
           />,
         );
       });
